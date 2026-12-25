@@ -192,7 +192,7 @@ label.chk input{width:22px;height:22px;min-height:0;padding:0;-webkit-appearance
     </div>
     <div id="hist" class="list"></div>
     </div>
-    <p class="hint" id="histHint">Tap an entry to settle or delete it ♡</p>
+    <p class="hint" id="histHint">Tap an entry to edit, settle or delete it ♡</p>
     <details class="more card">
       <summary>More options</summary>
       <div class="row">
@@ -225,7 +225,7 @@ label.chk input{width:22px;height:22px;min-height:0;padding:0;-webkit-appearance
     <p id="efErr" class="err"></p>
     <div class="row">
       <button type="button" class="sec" data-act="close">Cancel</button>
-      <button class="pri" type="submit">Save</button>
+      <button class="pri" type="submit" id="efSave">Save</button>
     </div>
   </form>
 </div>
@@ -300,6 +300,7 @@ function entryHTML(e, showActs){
   const title = esc(e.what || e.cat || 'Utang');
   const cat = e.what && e.cat ? `<span class="tag">${esc(e.cat)}</span>` : '';
   const acts = showActs ? `<div class="acts">
+      <button type="button" class="sec" data-act="edit" data-id="${esc(e.id)}">Edit</button>
       <button type="button" class="sec" data-act="tog" data-id="${esc(e.id)}">${e.settled ? 'Mark unpaid' : 'Mark settled'}</button>
       <button type="button" class="danger" data-act="dele" data-id="${esc(e.id)}">Delete</button></div>` : '';
   return `<div class="er${e.settled?' done':''}"${showActs?' data-act="row"':''}>
@@ -321,7 +322,7 @@ function render(){
       <span class="st">${statusHTML(f.b)}</span></button>`).join('')
     : `<div class="empty">No friends yet. Add a name below, then log your first utang.</div>`;
   const rec = [...S.entries.entries()].map(([id,e]) => ({id,...e})).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,5);
-  $('recent').innerHTML = rec.length ? rec.map(e => entryHTML(e,false)).join('') : `<div class="empty">Entries you log show up here.</div>`;
+  $('recent').innerHTML = rec.length ? rec.map(e => entryHTML(e,true)).join('') : `<div class="empty">Entries you log show up here.</div>`;
 
   const fid = S.view;
   if(fid && S.friends.has(fid)){
@@ -352,7 +353,7 @@ function route(){
 addEventListener('hashchange', route);
 
 /* ---------- entry sheet ---------- */
-let mode = 'log', cat = '';
+let mode = 'log', cat = '', editId = null;
 function friendOptions(sel){
   const fl = [...S.friends.entries()].sort((a,b)=>a[1].name.localeCompare(b[1].name));
   $('eFriend').innerHTML = fl.map(([id,f]) => `<option value="${esc(id)}">${esc(f.name)}</option>`).join('') + `<option value="__new">+ New friend</option>`;
@@ -363,9 +364,9 @@ function drawCats(){
   $('cats').innerHTML = mode==='pay' ? '' : CATS.map(c => `<button type="button" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
   $('cats').hidden = mode==='pay';
 }
-function openSheet(m, fid){
-  mode = m; cat = '';
-  $('efT').textContent = m==='pay' ? 'Record a payment' : 'Log an utang';
+function openSheet(m, fid, ed){
+  mode = m; cat = ed ? (ed.cat && ed.cat!=='Payback' ? ed.cat : '') : ''; editId = ed ? ed.id : null;
+  $('efT').textContent = ed ? (m==='pay' ? 'Edit payment' : 'Edit entry') : (m==='pay' ? 'Record a payment' : 'Log an utang');
   $('lThey').textContent = m==='pay' ? 'Friend paid me back' : 'Friend paid for me';
   $('lMe').textContent = m==='pay' ? 'I paid friend back' : 'I paid for friend';
   $('splitRow').hidden = m==='pay';
@@ -380,10 +381,17 @@ function openSheet(m, fid){
   $('eWhat').value = '';
   $('eDate').value = today();
   $('efErr').textContent = '';
+  if(ed){
+    $(ed.dir==='me' ? 'dMe' : 'dThey').checked = true;
+    $('eAmt').value = String(+ed.amount||'');
+    $('eWhat').value = ed.what || '';
+    $('eDate').value = ed.date || today();
+  }
+  $('efSave').textContent = ed ? 'Save changes' : 'Save';
   $('sheet').hidden = false;
-  setTimeout(() => ($('eFriend').value==='__new' ? $('eNew') : $('eAmt')).focus(), 60);
+  if(!ed) setTimeout(() => ($('eFriend').value==='__new' ? $('eNew') : $('eAmt')).focus(), 60);
 }
-function closeSheet(){ $('sheet').hidden = true; }
+function closeSheet(){ $('sheet').hidden = true; editId = null; }
 function calcSplit(){
   const t = num($('eTot').value), p = parseInt($('ePpl').value,10);
   if(t>0 && p>=2) $('eAmt').value = String(Math.round(t/p*100)/100);
@@ -405,9 +413,13 @@ $('ef').addEventListener('submit', ev => {
     fid = newId('f');
     if(!put('friends', fid, {name:$('eNew').value.trim().slice(0,40), created:Date.now()})) return;
   }
-  const data = {friend:fid, dir:$('dMe').checked?'me':'they', amount:Math.round(amt*100)/100,
-    cat: mode==='pay' ? 'Payback' : cat, what:$('eWhat').value.trim().slice(0,60), date:$('eDate').value || today(), settled:false, created:Date.now()};
-  if(put('entries', newId('e'), data)){ closeSheet(); if(S.view !== fid) location.hash = 'f-'+fid; }
+  const fields = {friend:fid, dir:$('dMe').checked?'me':'they', amount:Math.round(amt*100)/100,
+    cat: mode==='pay' ? 'Payback' : cat, what:$('eWhat').value.trim().slice(0,60), date:$('eDate').value || today()};
+  if(editId && S.entries.has(editId)){
+    if(patch('entries', editId, {...fields, edited:Date.now()})){ closeSheet(); note('Entry updated.', 2500); if(S.view && S.view !== fid) location.hash = 'f-'+fid; }
+    return;
+  }
+  if(put('entries', newId('e'), {...fields, settled:false, created:Date.now()})){ closeSheet(); if(S.view !== fid) location.hash = 'f-'+fid; }
 });
 
 /* ---------- confirm ---------- */
@@ -488,6 +500,7 @@ document.addEventListener('click', ev => {
   else if(act==='open') location.hash = 'f-'+id;
   else if(act==='home') location.hash = '';
   else if(act==='hideInstall'){ $('install').hidden = true; try{ localStorage.setItem(KEY+'.hint','1'); }catch(e){} }
+  else if(act==='edit'){ const e = S.entries.get(id); if(e) openSheet(e.cat==='Payback' ? 'pay' : 'log', e.friend, {id, ...e}); }
   else if(act==='tog'){ const e = S.entries.get(id); if(e) patch('entries', id, {settled:!e.settled}); }
   else if(act==='dele'){ const e = S.entries.get(id); if(e) ask('Delete this entry?', `${e.what||e.cat||'Utang'}, ${fmt(+e.amount||0)}. This can't be undone.`, 'Delete', () => del('entries', id)); }
   else if(act==='settle'){
