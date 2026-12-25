@@ -1,5 +1,5 @@
 // Keeps the app working offline. Change VERSION whenever you update a file.
-const VERSION = 'utang-v1';
+const VERSION = 'utang-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
