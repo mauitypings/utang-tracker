@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Utang tracker</title>
+<meta name="description" content="Track utang between you and your friends: who paid for whose fare or food, and who owes whom.">
+<meta name="theme-color" content="#12307a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Utang">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#10162b,#eef1fb);--mut:light-dark(#596280,#a3acc9);--line:light-dark(#e2e6f1,#222b52);--card:light-dark(#f3f5fb,#131c42);--blue:#12307a;--yel:#ffcc29;--owe:light-dark(#cf3328,#ff8579);--owed:light-dark(#1646c4,#93b2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;letter-spacing:-.01em;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:0;padding:0 16px;font-weight:600}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header{background:var(--blue);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 24px}
+.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font-size:clamp(32px,8vw,46px);font-weight:800}
+.sync{font-size:13px;color:#c9d4f5}
+.tot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:22px 0 20px}
+.tot div{background:rgba(255,255,255,.08);border-radius:16px;padding:14px 16px}
+.tot span{display:block;font-size:14px;color:#d5ddf7}
+.tot b{display:block;font:800 clamp(28px,8vw,42px)/1.1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;margin-top:4px;overflow-wrap:anywhere}
+#tOwed{color:var(--yel)}#tOwe{color:#ffb2aa}
+.big{width:100%;background:var(--yel);color:#10162b;font-size:18px;min-height:54px;border-radius:14px}
+.note{background:light-dark(#fff4cc,#3a3010);color:var(--ink);padding:10px 16px;font-size:14px}
+main{padding-top:22px;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+h2{font-size:22px;margin:8px 0 12px}
+.list{display:grid;gap:10px;margin-bottom:14px}
+.fc{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:var(--card);padding:14px 16px;min-height:64px;border-radius:14px}
+.fc .nm{font:700 18px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow-wrap:anywhere}
+.fc small{display:block;color:var(--mut);font-size:13px;font-weight:500}
+.st{text-align:right;font-weight:700;white-space:nowrap}
+.st small{text-align:right}
+.owe{color:var(--owe)}.owed{color:var(--owed)}.sq{color:var(--mut)}
+.empty{color:var(--mut);background:var(--card);border-radius:14px;padding:16px}
+.addf{display:flex;gap:8px;margin-bottom:28px}
+input,select{min-height:46px;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 12px;font-size:16px;width:100%}
+.pri{background:var(--blue);color:#fff}
+:root[data-theme=dark] .pri{background:#3157c9}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pri{background:#3157c9}}
+.sec{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.danger{background:transparent;color:var(--owe);border:1.5px solid var(--line)}
+.addf button{flex:none}
+.er{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.er .w{font-weight:600;overflow-wrap:anywhere}
+.er .s{color:var(--mut);font-size:13px}
+.er .a{font-weight:700;text-align:right;white-space:nowrap}
+.er.done .a{text-decoration:line-through;color:var(--mut)}
+.er .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.er .acts button{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--card);color:var(--mut);margin-left:6px}
+.back{background:none;padding:0;color:var(--owed);margin-bottom:8px}
+.fh{background:var(--card);border-radius:18px;padding:18px;margin-bottom:14px}
+.fh h2{font-size:clamp(28px,7vw,38px);margin:0 0 8px;overflow-wrap:anywhere}
+.fh .bal{font:800 clamp(24px,6vw,32px)/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+.fh p{margin:6px 0 0;color:var(--mut);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>button{flex:1 1 140px}
+.tabs{display:flex;gap:6px;margin:18px 0 4px;flex-wrap:wrap}
+.tabs button{min-height:38px;border-radius:99px;background:var(--card);color:var(--mut);font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+details.more{margin-top:24px;color:var(--mut)}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+details.more .row{margin-top:8px}
+.ov{position:fixed;inset:0;background:rgba(5,10,30,.55);display:flex;align-items:flex-end;justify-content:center;z-index:9;padding:0}
+.ov[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:20px 20px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom));display:grid;gap:12px}
+@media(min-width:640px){.ov{align-items:center;padding:16px}.panel{border-radius:20px}}
+.panel h3{font-size:24px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:500;min-height:44px}
+label.chk input{width:22px;height:22px;min-height:0}
+.seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;background:var(--card);padding:5px;border-radius:14px}
+.seg label{display:block;cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;border-radius:10px;padding:4px 8px;font-size:14px;color:var(--ink)}
+.seg input:checked+span{background:var(--blue);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--yel)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.two[hidden]{display:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:38px;border-radius:99px;background:var(--card);color:var(--ink);font-size:14px;border:1.5px solid var(--line)}
+.chips button[aria-pressed=true]{background:var(--yel);color:#10162b;border-color:var(--yel)}
+.err{color:var(--owe);margin:0;font-size:14px;min-height:1px}
+.hint{margin:0;font-size:13px;color:var(--mut)}
+.cf p{margin:0;font-size:16px;color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){.panel{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.4}}}
+.tools{display:grid;gap:8px;margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
+.tools p{margin:0;color:var(--mut);font-size:14px}
+.file{position:absolute;opacity:0;width:1px;height:1px}
+.rbtn{display:flex;align-items:center;justify-content:center;flex:1 1 140px;min-height:44px;border-radius:12px;font-size:16px;font-weight:600;color:var(--ink);cursor:pointer}
+.install{background:var(--yel);color:#10162b;border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:15px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.install button{background:none;color:#10162b;min-height:32px;padding:0 6px;font-size:20px;line-height:1}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><h1>Utang tracker</h1><span id="sync" class="sync">Saved on this phone</span></div>
+  <div class="tot">
+    <div><span>Friends owe you</span><b id="tOwed">₱0</b></div>
+    <div><span>You owe friends</span><b id="tOwe">₱0</b></div>
+  </div>
+  <button class="big" type="button" data-act="log">+ Log an utang</button>
+</div></header>
+<div id="note" class="note" hidden></div>
+
+<main class="wrap">
+  <div id="install" class="install" hidden>
+    <span>To install, tap the Share button in Safari, then <b>Add to Home Screen</b>. Install it before you add entries, because what you add here in Safari stays in Safari.</span>
+    <button type="button" data-act="hideInstall" aria-label="Hide this tip">×</button>
+  </div>
+  <section id="home">
+    <h2>Friends</h2>
+    <div id="friends" class="list"></div>
+    <form id="addF" class="addf">
+      <input id="fName" placeholder="Add a friend's name" maxlength="40" autocomplete="off" aria-label="Friend's name">
+      <button class="pri" type="submit">Add</button>
+    </form>
+    <h2>Recent</h2>
+    <div id="recent"></div>
+    <div class="tools">
+      <h2>Backup</h2>
+      <p id="bkInfo">Your list lives only on this phone. Save a backup now and then, so you can restore it on a new phone.</p>
+      <div class="row">
+        <button class="sec" type="button" data-act="backup">Save a backup</button>
+        <label class="sec rbtn" for="rFile">Restore a backup</label>
+        <input type="file" id="rFile" class="file" accept=".json,application/json">
+      </div>
+    </div>
+  </section>
+
+  <section id="friend" hidden>
+    <button class="back" type="button" data-act="home">← All friends</button>
+    <div id="fHead" class="fh"></div>
+    <div class="row">
+      <button class="pri" type="button" data-act="logf">+ Log utang</button>
+      <button class="sec" type="button" data-act="pay">Record payment</button>
+      <button class="sec" type="button" data-act="share">Send summary</button>
+    </div>
+    <div class="tabs" id="tabs">
+      <button type="button" data-tab="open" aria-pressed="true">Unpaid</button>
+      <button type="button" data-tab="all" aria-pressed="false">All</button>
+      <button type="button" data-tab="done" aria-pressed="false">Settled</button>
+    </div>
+    <div id="hist"></div>
+    <details class="more">
+      <summary>More options</summary>
+      <div class="row">
+        <button class="sec" type="button" data-act="settle">Mark all as settled</button>
+        <button class="sec" type="button" data-act="rename">Rename</button>
+        <button class="danger" type="button" data-act="rmf">Remove friend</button>
+      </div>
+    </details>
+  </section>
+</main>
+
+<div id="sheet" class="ov" hidden>
+  <form id="ef" class="panel" novalidate>
+    <h3 id="efT">Log an utang</h3>
+    <label>Friend<select id="eFriend"></select></label>
+    <label id="newBox" hidden>New friend's name<input id="eNew" maxlength="40" autocomplete="off"></label>
+    <div class="seg" role="radiogroup" aria-label="Who paid">
+      <label><input type="radio" name="dir" id="dThey" value="they" checked><span id="lThey">Friend paid for me</span></label>
+      <label><input type="radio" name="dir" id="dMe" value="me"><span id="lMe">I paid for friend</span></label>
+    </div>
+    <label>Amount in pesos<input id="eAmt" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+    <label class="chk" id="splitRow"><input type="checkbox" id="eSplit"> Split a bill</label>
+    <div id="splitBox" class="two" hidden>
+      <label>Total bill<input id="eTot" inputmode="decimal" autocomplete="off"></label>
+      <label>People sharing<input id="ePpl" inputmode="numeric" value="2" autocomplete="off"></label>
+    </div>
+    <div class="chips" id="cats"></div>
+    <label>What for (optional)<input id="eWhat" placeholder="e.g. jeep fare to school" maxlength="60" autocomplete="off"></label>
+    <label>Date<input type="date" id="eDate"></label>
+    <p id="efErr" class="err"></p>
+    <div class="row">
+      <button type="button" class="sec" data-act="close">Cancel</button>
+      <button class="pri" type="submit">Save</button>
+    </div>
+  </form>
+</div>
+
+<div id="cfm" class="ov" hidden>
+  <div class="panel cf">
+    <h3 id="cfT"></h3>
+    <p id="cfP"></p>
+    <label id="cfInBox" hidden>Name<input id="cfIn" maxlength="40" autocomplete="off"></label>
+    <div class="row">
+      <button type="button" class="sec" data-act="cfNo">Cancel</button>
+      <button type="button" class="pri" data-act="cfYes" id="cfOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'utang-tracker.v1';
+const CATS = ['Fare','Food','Snacks','Load','School','Cash','Other'];
+const S = {friends:new Map(), entries:new Map(), tab:'open', view:null};
+const peso = new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',minimumFractionDigits:0,maximumFractionDigits:2});
+const fmt = n => peso.format(Math.round(n*100)/100);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const showDate = s => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s||''); if(!m) return ''; const d = new Date(+m[1], m[2]-1, +m[3]); return d.toLocaleDateString('en-PH',{month:'short',day:'numeric', year: d.getFullYear()===new Date().getFullYear()?undefined:'numeric'}); };
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const num = v => { const n = parseFloat(String(v).replace(/[₱,\s]/g,'')); return isFinite(n) ? n : NaN; };
+
+let noteTimer = null;
+function note(msg, ms){ const n = $('note'); n.textContent = msg || ''; n.hidden = !msg; clearTimeout(noteTimer); if(msg && ms) noteTimer = setTimeout(() => note(''), ms); }
+
+/* ---------- storage on this phone ---------- */
+function load(){
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || '{}');
+    S.friends = new Map(Object.entries(d.friends || {}));
+    S.entries = new Map(Object.entries(d.entries || {}));
+  } catch(e){ note("Couldn't read your saved list on this phone."); }
+}
+function persist(){
+  try {
+    localStorage.setItem(KEY, JSON.stringify({v:1, friends:Object.fromEntries(S.friends), entries:Object.fromEntries(S.entries), saved:Date.now()}));
+    return true;
+  } catch(e){ note("Couldn't save on this phone. Your storage may be full."); return false; }
+}
+function put(col,id,data){ S[col].set(id,data); const ok = persist(); render(); return ok; }
+function patch(col,id,data){ const cur = S[col].get(id); if(!cur) return false; return put(col,id,{...cur,...data}); }
+function del(col,id){ S[col].delete(id); const ok = persist(); render(); return ok; }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+
+/* ---------- data ---------- */
+function entriesOf(fid){ return [...S.entries.entries()].filter(([,e]) => e.friend === fid).map(([id,e]) => ({id,...e})); }
+function balance(fid){ let b = 0; for(const e of S.entries.values()) if(e.friend===fid && !e.settled) b += (e.dir==='me' ? 1 : -1) * (+e.amount||0); return Math.round(b*100)/100; }
+function friendName(fid){ return S.friends.get(fid)?.name || 'Removed friend'; }
+
+/* ---------- render ---------- */
+function statusHTML(b){
+  if(b>0) return `<span class="owed">owes you ${fmt(b)}</span>`;
+  if(b<0) return `<span class="owe">you owe ${fmt(-b)}</span>`;
+  return `<span class="sq">all square</span>`;
+}
+function entryText(e){
+  const n = esc(friendName(e.friend));
+  if(e.cat==='Payback') return e.dir==='they' ? `${n} paid you back` : `You paid ${n} back`;
+  return e.dir==='they' ? `${n} paid for you` : `You paid for ${n}`;
+}
+function entryHTML(e, showActs){
+  const sign = e.cat==='Payback' ? 'sq' : e.dir==='me' ? 'owed' : 'owe';
+  const title = esc(e.what || e.cat || 'Utang');
+  const cat = e.what && e.cat ? `<span class="tag">${esc(e.cat)}</span>` : '';
+  const acts = showActs ? `<div class="acts">
+      <button type="button" class="sec" data-act="tog" data-id="${esc(e.id)}">${e.settled ? 'Mark unpaid' : 'Mark settled'}</button>
+      <button type="button" class="danger" data-act="dele" data-id="${esc(e.id)}">Delete</button></div>` : '';
+  return `<div class="er${e.settled?' done':''}">
+    <div><div class="w">${title}${cat}</div><div class="s">${entryText(e)} · ${esc(showDate(e.date))}${e.settled?' · settled':''}</div></div>
+    <div class="a ${sign}">${fmt(+e.amount||0)}</div>${acts}</div>`;
+}
+const byDate = (a,b) => (b.date||'').localeCompare(a.date||'') || (b.created||0)-(a.created||0);
+
+function render(){
+  let owed = 0, owe = 0;
+  const fl = [...S.friends.entries()].map(([id,f]) => ({id, name:f.name, b:balance(id), open:entriesOf(id).filter(e=>!e.settled).length}));
+  fl.forEach(f => { if(f.b>0) owed += f.b; else owe -= f.b; });
+  $('tOwed').textContent = fmt(owed);
+  $('tOwe').textContent = fmt(owe);
+  fl.sort((a,b) => Math.abs(b.b)-Math.abs(a.b) || a.name.localeCompare(b.name));
+  $('friends').innerHTML = fl.length ? fl.map(f => `<button type="button" class="fc" data-act="open" data-id="${esc(f.id)}">
+      <span><span class="nm">${esc(f.name)}</span><small>${f.open ? f.open+' unpaid '+(f.open===1?'entry':'entries') : 'nothing unpaid'}</small></span>
+      <span class="st">${statusHTML(f.b)}</span></button>`).join('')
+    : `<div class="empty">No friends yet. Add a name below, then log your first utang.</div>`;
+  const rec = [...S.entries.entries()].map(([id,e]) => ({id,...e})).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,8);
+  $('recent').innerHTML = rec.length ? rec.map(e => entryHTML(e,false)).join('') : `<div class="empty">Entries you log show up here.</div>`;
+
+  const fid = S.view;
+  if(fid && S.friends.has(fid)){
+    $('home').hidden = true; $('friend').hidden = false;
+    const b = balance(fid), name = esc(friendName(fid));
+    const all = entriesOf(fid);
+    const msg = b>0 ? `<div class="bal owed">${name} owes you ${fmt(b)}</div>` : b<0 ? `<div class="bal owe">You owe ${name} ${fmt(-b)}</div>` : `<div class="bal sq">You're all square</div>`;
+    const paid = all.filter(e=>e.dir==='they' && e.cat!=='Payback').reduce((s,e)=>s+(+e.amount||0),0);
+    const gave = all.filter(e=>e.dir==='me' && e.cat!=='Payback').reduce((s,e)=>s+(+e.amount||0),0);
+    $('fHead').innerHTML = `<h2>${name}</h2>${msg}<p>All time: ${name} covered ${fmt(paid)} for you, and you covered ${fmt(gave)} for ${name}.</p>`;
+    document.querySelectorAll('#tabs button').forEach(t => t.setAttribute('aria-pressed', t.dataset.tab===S.tab));
+    const list = all.filter(e => S.tab==='all' || (S.tab==='open' ? !e.settled : e.settled)).sort(byDate);
+    $('hist').innerHTML = list.length ? list.map(e => entryHTML(e,true)).join('')
+      : `<div class="empty">${S.tab==='open' ? 'Nothing unpaid with '+name+'.' : S.tab==='done' ? 'No settled entries yet.' : 'No entries yet.'}</div>`;
+  } else {
+    $('home').hidden = false; $('friend').hidden = true;
+  }
+}
+
+/* ---------- routing ---------- */
+function route(){
+  const m = /^#f-([A-Za-z0-9-]+)$/.exec(location.hash);
+  S.view = m && S.friends.has(m[1]) ? m[1] : null;
+  render();
+  scrollTo(0,0);
+}
+addEventListener('hashchange', route);
+
+/* ---------- entry sheet ---------- */
+let mode = 'log', cat = '';
+function friendOptions(sel){
+  const fl = [...S.friends.entries()].sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  $('eFriend').innerHTML = fl.map(([id,f]) => `<option value="${esc(id)}">${esc(f.name)}</option>`).join('') + `<option value="__new">+ New friend</option>`;
+  $('eFriend').value = sel && S.friends.has(sel) ? sel : (fl[0]?.[0] || '__new');
+  $('newBox').hidden = $('eFriend').value !== '__new';
+}
+function drawCats(){
+  $('cats').innerHTML = mode==='pay' ? '' : CATS.map(c => `<button type="button" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+  $('cats').hidden = mode==='pay';
+}
+function openSheet(m, fid){
+  mode = m; cat = '';
+  $('efT').textContent = m==='pay' ? 'Record a payment' : 'Log an utang';
+  $('lThey').textContent = m==='pay' ? 'Friend paid me back' : 'Friend paid for me';
+  $('lMe').textContent = m==='pay' ? 'I paid friend back' : 'I paid for friend';
+  $('splitRow').hidden = m==='pay';
+  drawCats();
+  friendOptions(fid);
+  $('eNew').value = '';
+  const b = fid ? balance(fid) : 0;
+  $(m==='pay' ? (b>0 ? 'dThey' : 'dMe') : 'dThey').checked = true;
+  $('eAmt').value = m==='pay' && b ? String(Math.abs(b)) : '';
+  $('eSplit').checked = false; $('splitBox').hidden = true;
+  $('eTot').value = ''; $('ePpl').value = '2';
+  $('eWhat').value = '';
+  $('eDate').value = today();
+  $('efErr').textContent = '';
+  $('sheet').hidden = false;
+  setTimeout(() => ($('eFriend').value==='__new' ? $('eNew') : $('eAmt')).focus(), 60);
+}
+function closeSheet(){ $('sheet').hidden = true; }
+function calcSplit(){
+  const t = num($('eTot').value), p = parseInt($('ePpl').value,10);
+  if(t>0 && p>=2) $('eAmt').value = String(Math.round(t/p*100)/100);
+}
+$('eFriend').addEventListener('change', () => { $('newBox').hidden = $('eFriend').value !== '__new'; if(!$('newBox').hidden) $('eNew').focus(); });
+$('eSplit').addEventListener('change', () => { $('splitBox').hidden = !$('eSplit').checked; if($('eSplit').checked) $('eTot').focus(); });
+$('eTot').addEventListener('input', calcSplit);
+$('ePpl').addEventListener('input', calcSplit);
+
+$('ef').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const err = $('efErr');
+  let fid = $('eFriend').value;
+  const amt = num($('eAmt').value);
+  if(fid==='__new' && !$('eNew').value.trim()){ err.textContent = "Type your friend's name."; $('eNew').focus(); return; }
+  if(!(amt>0)){ err.textContent = 'Enter an amount above zero.'; $('eAmt').focus(); return; }
+  if(amt>1e7){ err.textContent = 'That amount looks too big. Check it again.'; return; }
+  if(fid==='__new'){
+    fid = newId('f');
+    if(!put('friends', fid, {name:$('eNew').value.trim().slice(0,40), created:Date.now()})) return;
+  }
+  const data = {friend:fid, dir:$('dMe').checked?'me':'they', amount:Math.round(amt*100)/100,
+    cat: mode==='pay' ? 'Payback' : cat, what:$('eWhat').value.trim().slice(0,60), date:$('eDate').value || today(), settled:false, created:Date.now()};
+  if(put('entries', newId('e'), data)){ closeSheet(); if(S.view !== fid) location.hash = 'f-'+fid; }
+});
+
+/* ---------- confirm ---------- */
+let cfCb = null;
+function ask(title, text, okLabel, cb, input){
+  $('cfT').textContent = title; $('cfP').textContent = text; $('cfOk').textContent = okLabel;
+  $('cfInBox').hidden = input == null; if(input != null) $('cfIn').value = input;
+  cfCb = cb; $('cfm').hidden = false;
+  setTimeout(() => (input != null ? $('cfIn') : $('cfOk')).focus(), 60);
+}
+
+/* ---------- share a summary with a friend ---------- */
+function summaryText(fid){
+  const name = friendName(fid), b = balance(fid);
+  const open = entriesOf(fid).filter(e=>!e.settled).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const lines = open.map(e => {
+    const what = e.what || e.cat || 'utang';
+    const who = e.cat==='Payback' ? (e.dir==='they' ? 'you paid me back' : 'I paid you back') : (e.dir==='they' ? 'you paid for me' : 'I paid for you');
+    return `- ${showDate(e.date)}: ${what}, ${fmt(+e.amount||0)} (${who})`;
+  });
+  const head = b>0 ? `Hi ${name}! Our utang so far: you owe me ${fmt(b)}.` : b<0 ? `Hi ${name}! Our utang so far: I owe you ${fmt(-b)}.` : `Hi ${name}! We're all square.`;
+  return lines.length ? head + '\n' + lines.join('\n') : head;
+}
+async function shareText(text){
+  if(navigator.share){ try { await navigator.share({text}); return; } catch(e){ if(e && e.name==='AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); note('Summary copied. Paste it in your chat with them.', 4000); }
+  catch(e){ ask('Copy this summary', text, 'Done', null); }
+}
+
+/* ---------- backup and restore ---------- */
+async function backup(){
+  const data = JSON.stringify({app:'utang-tracker', v:1, exported:new Date().toISOString(), friends:Object.fromEntries(S.friends), entries:Object.fromEntries(S.entries)}, null, 1);
+  const name = 'utang-backup-' + today() + '.json';
+  const file = new File([data], name, {type:'application/json'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try { await navigator.share({files:[file], title:name}); note('Backup ready. Pick Save to Files to keep it.', 4000); return; }
+    catch(e){ if(e && e.name==='AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  note('Backup saved as ' + name + '.', 4000);
+}
+function validFriend(f){ return f && typeof f.name==='string' && f.name.trim(); }
+function validEntry(e){ return e && typeof e.friend==='string' && (e.dir==='me' || e.dir==='they') && +e.amount>0; }
+$('rFile').addEventListener('change', async () => {
+  const f = $('rFile').files[0]; $('rFile').value = '';
+  if(!f) return;
+  let d;
+  try { d = JSON.parse(await f.text()); } catch(e){ note("That file isn't a backup from this app.", 5000); return; }
+  if(!d || d.app!=='utang-tracker' || typeof d.friends!=='object' || typeof d.entries!=='object'){ note("That file isn't a backup from this app.", 5000); return; }
+  const fr = Object.entries(d.friends).filter(([id,v]) => /^[A-Za-z0-9-]+$/.test(id) && validFriend(v));
+  const en = Object.entries(d.entries).filter(([id,v]) => /^[A-Za-z0-9-]+$/.test(id) && validEntry(v));
+  const newF = fr.filter(([id]) => !S.friends.has(id)).length, newE = en.filter(([id]) => !S.entries.has(id)).length;
+  ask('Restore this backup?', `It has ${fr.length} friends and ${en.length} entries. ${newF} friends and ${newE} entries are new to this phone and will be added. Entries already here stay as they are.`, 'Restore', () => {
+    fr.forEach(([id,v]) => { if(!S.friends.has(id)) S.friends.set(id, {name:String(v.name).slice(0,40), created:+v.created||Date.now()}); });
+    en.forEach(([id,v]) => { if(!S.entries.has(id)) S.entries.set(id, {friend:v.friend, dir:v.dir, amount:Math.round(+v.amount*100)/100, cat:String(v.cat||'').slice(0,20), what:String(v.what||'').slice(0,60), date:/^\d{4}-\d\d-\d\d$/.test(v.date)?v.date:today(), settled:!!v.settled, created:+v.created||Date.now()}); });
+    if(persist()) note('Backup restored.', 4000);
+    render();
+  });
+});
+
+/* ---------- actions ---------- */
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-act],[data-tab],[data-cat]');
+  if(!t) return;
+  if(t.dataset.tab){ S.tab = t.dataset.tab; render(); return; }
+  if(t.dataset.cat){ cat = cat===t.dataset.cat ? '' : t.dataset.cat; drawCats(); return; }
+  const id = t.dataset.id, fid = S.view, act = t.dataset.act;
+  if(act==='log') openSheet('log', S.view);
+  else if(act==='logf') openSheet('log', fid);
+  else if(act==='pay') openSheet('pay', fid);
+  else if(act==='share') shareText(summaryText(fid));
+  else if(act==='backup') backup();
+  else if(act==='close') closeSheet();
+  else if(act==='open') location.hash = 'f-'+id;
+  else if(act==='home') location.hash = '';
+  else if(act==='hideInstall'){ $('install').hidden = true; try{ localStorage.setItem(KEY+'.hint','1'); }catch(e){} }
+  else if(act==='tog'){ const e = S.entries.get(id); if(e) patch('entries', id, {settled:!e.settled}); }
+  else if(act==='dele'){ const e = S.entries.get(id); if(e) ask('Delete this entry?', `${e.what||e.cat||'Utang'}, ${fmt(+e.amount||0)}. This can't be undone.`, 'Delete', () => del('entries', id)); }
+  else if(act==='settle'){
+    const open = entriesOf(fid).filter(e=>!e.settled);
+    if(!open.length){ ask('Nothing to settle', `You have no unpaid entries with ${friendName(fid)}.`, 'OK', null); return; }
+    ask(`Settle up with ${friendName(fid)}?`, `This marks all ${open.length} unpaid ${open.length===1?'entry':'entries'} as settled and brings the balance to zero. You can still mark one unpaid again later.`, 'Mark settled', () => {
+      open.forEach(e => S.entries.set(e.id, {...S.entries.get(e.id), settled:true})); persist(); render();
+    });
+  }
+  else if(act==='rename') ask('Rename friend', '', 'Save', () => { const n = $('cfIn').value.trim().slice(0,40); if(n) patch('friends', fid, {name:n}); }, friendName(fid));
+  else if(act==='rmf'){
+    const n = entriesOf(fid).length;
+    ask(`Remove ${friendName(fid)}?`, n ? `This also deletes their ${n} ${n===1?'entry':'entries'}. This can't be undone.` : 'They have no entries.', 'Remove', () => {
+      entriesOf(fid).forEach(e => S.entries.delete(e.id)); S.friends.delete(fid); persist(); location.hash = '';
+    });
+  }
+  else if(act==='cfNo'){ $('cfm').hidden = true; cfCb = null; }
+  else if(act==='cfYes'){ const cb = cfCb; cfCb = null; $('cfm').hidden = true; if(cb) cb(); }
+});
+$('cfIn').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); $('cfOk').click(); } });
+document.addEventListener('keydown', e => { if(e.key==='Escape'){ if(!$('cfm').hidden){ $('cfm').hidden = true; cfCb = null; } else if(!$('sheet').hidden) closeSheet(); } });
+$('sheet').addEventListener('click', e => { if(e.target === $('sheet')) closeSheet(); });
+
+$('addF').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const n = $('fName').value.trim().slice(0,40);
+  if(!n){ $('fName').focus(); return; }
+  if([...S.friends.values()].some(f => f.name.toLowerCase()===n.toLowerCase())){ note(`${n} is already on your list.`, 4000); return; }
+  if(put('friends', newId('f'), {name:n, created:Date.now()})) $('fName').value = '';
+});
+
+/* keep other open copies (another tab) in step */
+addEventListener('storage', e => { if(e.key===KEY){ load(); route(); } });
+
+/* ---------- install hint for iPhone Safari ---------- */
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+let hinted = false; try { hinted = localStorage.getItem(KEY+'.hint')==='1'; } catch(e){}
+if(ios && !standalone && !hinted) $('install').hidden = false;
+
+/* ---------- offline support ---------- */
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+load();
+route();
+}
+</script>
+</body>
+</html>
